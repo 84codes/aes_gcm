@@ -24,7 +24,7 @@ require "./aes_gcm/sequel_column_encryption"
 # decrypted = cipher.decrypt(encrypted, key: "32_byte_key_here_____________")
 # ```
 module AesGcm
-  VERSION = "0.1.0"
+  VERSION = "0.2.0"
 
   # Low-level bindings to OpenSSL's EVP_CIPHER_CTX_ctrl function
   # Note: We don't need @[Link("crypto")] here because Crystal's OpenSSL module
