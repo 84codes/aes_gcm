@@ -128,15 +128,15 @@ Module for decrypting data encrypted with Ruby's sequel-column-encryption gem.
 #### Methods
 
 - `decrypt(data_base64 : String, key : String | Bytes, remove_padding : Bool = true, key_id : UInt8 = 0) : String`
-  - Raises `DecryptionError` if the data has another key id than `key_id`
 - `decrypt(data_base64 : String, keys : Hash(UInt8, String | Bytes), remove_padding : Bool = true) : String`
-  - Uses the key that matches the key id in the data, for data encrypted after a key rotation
   - Decrypts Sequel column encryption format data
   - `data_base64`: Base64-encoded encrypted data
   - `key`: Encryption key (32 bytes for the master key)
+  - `key_id`: Sequel key id of `key` (default: 0)
+  - `keys`: Encryption keys by Sequel key id. Uses the key that matches the key id in the data, for data encrypted after a key rotation
   - `remove_padding`: Remove Sequel padding (default: true)
   - Returns decrypted plaintext as String
-  - Raises `DecryptionError` if decryption fails
+  - Raises `DecryptionError` if decryption fails or no key matches the key id in the data
 
 - `decrypt_with_info(data_base64 : String, key : String | Bytes, key_id : UInt8 = 0) : NamedTuple`
 - `decrypt_with_info(data_base64 : String, keys : Hash(UInt8, String | Bytes)) : NamedTuple`

@@ -72,8 +72,11 @@ module AesGcm
     # Parameters:
     # - data_base64: Base64-encoded encrypted data (String)
     # - key: Encryption key (String or Bytes)
+    # - key_id: The Sequel key id of the key (default: 0)
     #
     # Returns: NamedTuple with decrypted data and metadata
+    #
+    # Raises: DecryptionError if data is invalid, uses another key id, or decryption fails
     def self.decrypt_with_info(data_base64 : String, key : Key, key_id : UInt8 = 0_u8)
       decrypt_with_info(data_base64, {key_id => key})
     end
