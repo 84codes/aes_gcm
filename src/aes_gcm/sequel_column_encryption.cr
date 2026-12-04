@@ -35,23 +35,36 @@ module AesGcm
     class DecryptionError < Exception
     end
 
+    alias Key = String | Bytes
+
     # Decrypt data encrypted in Sequel column encryption format
     #
     # Parameters:
     # - data_base64: Base64-encoded encrypted data (String)
     # - key: Encryption key (String or Bytes)
     # - remove_padding: Whether to remove Sequel padding (default: true)
+    # - key_id: The Sequel key id of the key (default: 0)
     #
     # Returns: Decrypted plaintext as String
     #
-    # Raises: DecryptionError if data is invalid or decryption fails
-    def self.decrypt(data_base64 : String, key : String | Bytes, remove_padding : Bool = true) : String
-      begin
-        data = decode_base64(data_base64)
-      rescue ex
-        raise DecryptionError.new("Invalid base64 encoding: #{ex.message}")
-      end
-      decrypt_bytes(data, key, remove_padding)
+    # Raises: DecryptionError if data is invalid, uses another key id, or decryption fails
+    def self.decrypt(data_base64 : String, key : Key, remove_padding : Bool = true,
+                     key_id : UInt8 = 0_u8) : String
+      decrypt(data_base64, {key_id => key}, remove_padding)
+    end
+
+    # Decrypt data with the key that matches the key id in the data
+    #
+    # Parameters:
+    # - data_base64: Base64-encoded encrypted data (String)
+    # - keys: Encryption keys by Sequel key id (Hash(UInt8, String | Bytes))
+    # - remove_padding: Whether to remove Sequel padding (default: true)
+    #
+    # Returns: Decrypted plaintext as String
+    #
+    # Raises: DecryptionError if data is invalid, the key id is unknown, or decryption fails
+    def self.decrypt(data_base64 : String, keys : Hash(UInt8, Key), remove_padding : Bool = true) : String
+      decrypt_bytes(decode(data_base64), keys, remove_padding)
     end
 
     # Decrypt data and return detailed information about the encryption format
@@ -61,17 +74,18 @@ module AesGcm
     # - key: Encryption key (String or Bytes)
     #
     # Returns: NamedTuple with decrypted data and metadata
-    def self.decrypt_with_info(data_base64 : String, key : String | Bytes) : NamedTuple(
+    def self.decrypt_with_info(data_base64 : String, key : Key, key_id : UInt8 = 0_u8)
+      decrypt_with_info(data_base64, {key_id => key})
+    end
+
+    # Same as `decrypt_with_info`, with the key picked by the key id in the data
+    def self.decrypt_with_info(data_base64 : String, keys : Hash(UInt8, Key)) : NamedTuple(
       plaintext: String,
       flags: UInt8,
       key_id: UInt8,
       searchable: Bool,
       format: String)
-      begin
-        data = decode_base64(data_base64)
-      rescue ex
-        raise DecryptionError.new("Invalid base64 encoding: #{ex.message}")
-      end
+      data = decode(data_base64)
 
       flags = data[0]
       key_id = data[2]
@@ -89,7 +103,7 @@ module AesGcm
 
       searchable = flags == SEARCHABLE || flags == LOWERCASE_SEARCHABLE
 
-      plaintext = decrypt_bytes(data, key)
+      plaintext = decrypt_bytes(data, keys)
 
       {
         plaintext:  plaintext,
@@ -130,17 +144,26 @@ module AesGcm
       Base64.decode(encoded.tr("-_", "+/"))
     end
 
-    private def self.decrypt_bytes(data : Bytes, key : String | Bytes, remove_padding : Bool = true) : String
-      key_bytes = key.is_a?(String) ? key.to_slice : key
+    private def self.decode(data_base64 : String) : Bytes
+      decode_base64(data_base64)
+    rescue ex
+      raise DecryptionError.new("Invalid base64 encoding: #{ex.message}")
+    end
 
+    private def self.decrypt_bytes(data : Bytes, keys : Hash(UInt8, Key), remove_padding : Bool = true) : String
       if data.size < 4
         raise DecryptionError.new("Encrypted data too small (minimum 4 bytes for header)")
       end
 
+      # Sequel requires bytes 1 and 3 to be zero
+      unless data[1] == 0 && data[3] == 0
+        raise DecryptionError.new("Invalid header: bytes 1 and 3 must be zero")
+      end
+
       flags = data[0]
-      _version = data[1]
-      _key_id = data[2]
-      _reserved = data[3]
+      key_id = data[2]
+      key = keys[key_id]? || raise DecryptionError.new("Unknown key id #{key_id}")
+      key_bytes = key.is_a?(String) ? key.to_slice : key
 
       offset = case flags
                when NOT_SEARCHABLE

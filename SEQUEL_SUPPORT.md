@@ -146,7 +146,14 @@ plaintext = AesGcm::SequelColumnEncryption.decrypt(encrypted_column, key)
 
 1. **Key Storage**: Never hardcode keys. Use environment variables or a secure key management system.
 
-2. **Key Rotation**: The format supports key rotation via the `key_id` field. Your application needs to maintain multiple keys and try them based on key_id.
+2. **Key Rotation**: The format supports key rotation via the `key_id` field. Pass all keys as a `Hash(UInt8, String | Bytes)` by key id. The shard uses the key that matches the key id in the data:
+
+   ```crystal
+   keys = {0_u8 => ENV["OLD_KEY"], 1_u8 => ENV["NEW_KEY"]}
+   plaintext = AesGcm::SequelColumnEncryption.decrypt(encrypted_column, keys)
+   ```
+
+   A single key has key id 0 by default. Use `key_id:` for other ids. Data with an unknown key id raises `DecryptionError`.
 
 3. **Authentication**: GCM mode provides authentication. If decryption fails, the data was either:
    - Encrypted with a different key

@@ -6,6 +6,10 @@ describe AesGcm::SequelColumnEncryption do
   key = "24cd14f11f67153c9102df8d58e94b26"
   encrypted_data = "AAAAAM4LImpqpydSaTW4xW8P9EbeUA36hfElspicYl1HFDFM2sQATqr78uijno5RwJiTITMppEkpkbN_alpFOQOi77QgaJViniquDav9fibs"
   expected_plaintext = "John Doe"
+  # Encrypted by Sequel with key id 1 and the key "b" * 32
+  key_1 = "b" * 32
+  key_id_1_data = "AAABAPh4h2wU5kjvINgrVwTElN0oT7udmtpYXS1_X4Ic99zHJ88AG42ZJ0ddA8eauNuWYpZwpRwLGvjq5p7Uh8drDWUDeFbvRQdU0zVUiM2m"
+  key_id_1_searchable_data = "AQABAFdwgUn8E9DDLaLjcvdzLNIMItewvVete5jbbSnudR7WyZHZXsBmyRFwRCLJmlahsqHGP2DfiyJCI3tBrC0eDt65BFkOBd83k1cN4PLE6_hyw2DNRa_Kq4HWhaOTtmcehNjsUYLl2SUHpHARqw0="
 
   describe ".decrypt" do
     it "decrypts Sequel column encryption format correctly" do
@@ -52,6 +56,37 @@ describe AesGcm::SequelColumnEncryption do
       end
     end
 
+    it "raises error when the data uses a different key id than the single key" do
+      expect_raises(AesGcm::SequelColumnEncryption::DecryptionError, /Unknown key id 1/) do
+        AesGcm::SequelColumnEncryption.decrypt(key_id_1_data, key)
+      end
+    end
+
+    it "decrypts with the single key when its key_id matches the data" do
+      AesGcm::SequelColumnEncryption.decrypt(key_id_1_data, key_1, key_id: 1_u8).should eq("Jane Roe")
+    end
+
+    it "picks the key from the key map by the key id in the data" do
+      keys = {0_u8 => key, 1_u8 => key_1}
+      AesGcm::SequelColumnEncryption.decrypt(encrypted_data, keys).should eq(expected_plaintext)
+      AesGcm::SequelColumnEncryption.decrypt(key_id_1_data, keys).should eq("Jane Roe")
+      AesGcm::SequelColumnEncryption.decrypt(key_id_1_searchable_data, keys).should eq("Jane Roe")
+    end
+
+    it "raises error when the key map has no key for the key id in the data" do
+      expect_raises(AesGcm::SequelColumnEncryption::DecryptionError, /Unknown key id 1/) do
+        AesGcm::SequelColumnEncryption.decrypt(key_id_1_data, {0_u8 => key})
+      end
+    end
+
+    it "raises error when the reserved header bytes are not zero" do
+      data = Base64.decode(encrypted_data.tr("-_", "+/"))
+      data[1] = 1_u8
+      expect_raises(AesGcm::SequelColumnEncryption::DecryptionError, /Invalid header/) do
+        AesGcm::SequelColumnEncryption.decrypt(Base64.strict_encode(data), key)
+      end
+    end
+
     it "can decrypt without removing padding" do
       result = AesGcm::SequelColumnEncryption.decrypt(encrypted_data, key, remove_padding: false)
       # With padding included, it should start with padding byte
@@ -68,6 +103,13 @@ describe AesGcm::SequelColumnEncryption do
       info[:key_id].should eq(0_u8)
       info[:searchable].should be_false
       info[:format].should eq("not_searchable")
+    end
+
+    it "picks the key from the key map by the key id in the data" do
+      info = AesGcm::SequelColumnEncryption.decrypt_with_info(key_id_1_data, {0_u8 => key, 1_u8 => key_1})
+
+      info[:plaintext].should eq("Jane Roe")
+      info[:key_id].should eq(1_u8)
     end
 
     # Searchable format decryption is tested end-to-end in ci/sequel_compat/

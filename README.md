@@ -127,7 +127,10 @@ Module for decrypting data encrypted with Ruby's sequel-column-encryption gem.
 
 #### Methods
 
-- `decrypt(data_base64 : String, key : String | Bytes, remove_padding : Bool = true) : String`
+- `decrypt(data_base64 : String, key : String | Bytes, remove_padding : Bool = true, key_id : UInt8 = 0) : String`
+  - Raises `DecryptionError` if the data has another key id than `key_id`
+- `decrypt(data_base64 : String, keys : Hash(UInt8, String | Bytes), remove_padding : Bool = true) : String`
+  - Uses the key that matches the key id in the data, for data encrypted after a key rotation
   - Decrypts Sequel column encryption format data
   - `data_base64`: Base64-encoded encrypted data
   - `key`: Encryption key (32 bytes for the master key)
@@ -135,7 +138,8 @@ Module for decrypting data encrypted with Ruby's sequel-column-encryption gem.
   - Returns decrypted plaintext as String
   - Raises `DecryptionError` if decryption fails
 
-- `decrypt_with_info(data_base64 : String, key : String | Bytes) : NamedTuple`
+- `decrypt_with_info(data_base64 : String, key : String | Bytes, key_id : UInt8 = 0) : NamedTuple`
+- `decrypt_with_info(data_base64 : String, keys : Hash(UInt8, String | Bytes)) : NamedTuple`
   - Decrypts and returns metadata about the encryption format
   - Returns: `{plaintext, flags, key_id, searchable, format}`
   - Example:
