@@ -1,7 +1,10 @@
 require "json"
 require "../../src/aes_gcm"
 
-key = "24cd14f11f67153c9102df8d58e94b26"
+keys = {
+  0_u8 => "24cd14f11f67153c9102df8d58e94b26",
+  1_u8 => "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+}
 
 input = STDIN.gets_to_end
 data = JSON.parse(input)
@@ -14,7 +17,7 @@ data.as_a.each do |entry|
   format = entry["format"].as_s
 
   begin
-    result = AesGcm::SequelColumnEncryption.decrypt(encrypted, key)
+    result = AesGcm::SequelColumnEncryption.decrypt(encrypted, keys)
     if result == plaintext
       puts "at=info msg=pass format=#{format} plaintext=#{plaintext.inspect}"
     else

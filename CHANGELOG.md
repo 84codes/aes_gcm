@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `SequelColumnEncryption.decrypt` and `decrypt_with_info` accept a `Hash(UInt8, String | Bytes)` of keys by key id. They use the key that matches the key id in the data, like Sequel does after a key rotation.
+
+### Changed
+- The single-key `decrypt` and `decrypt_with_info` take `key_id` (default 0). They raise `DecryptionError` when the data has another key id. Before, they used the key for any key id.
+- Decryption raises `DecryptionError` when header bytes 1 and 3 are not zero, like Sequel does.
+
 ## [0.1.0] - 2025-11-09
 
 ### Added
